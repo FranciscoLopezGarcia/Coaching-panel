@@ -21,6 +21,34 @@ beforeAll(async () => {
   ids = (await createLab(ctx, k, LAB_DEFAULT_START)).map((c) => c.id);
 });
 
+describe('niveles macro > meso > micro > sesión', () => {
+  it('cada nivel responde, el macro elegido fija el período y el meso suma las semanas', async () => {
+    const id = ids[0] as string;
+    const base = (await get(`/api/athletes/${id}/analysis`)).json();
+    const macro = base.structure.macros[0];
+    expect(macro).toBeTruthy();
+    expect(macro.mesos.length).toBeGreaterThan(0);
+    const q = (g: string) => `/api/athletes/${id}/analysis?granularity=${g}&macro=${macro.id}`;
+    const [ma, me, wk, se] = await Promise.all(
+      ['macro', 'meso', 'week', 'session'].map(async (g) => (await get(q(g))).json()),
+    );
+    expect(ma.structure.selectedMacroId).toBe(macro.id);
+    expect(ma.from).toBe(macro.startDate);
+    // nivel macro: el total del macro y, debajo, sus mesos
+    expect(ma.periods[0].granularity).toBe('macro');
+    expect(ma.periods[0].label).toBe(macro.name);
+    expect(ma.periods.slice(1).every((p: { granularity: string }) => p.granularity === 'meso')).toBe(true);
+    expect(ma.periods.slice(1)).toHaveLength(macro.mesos.length);
+    expect(me.periods.length).toBe(macro.mesos.length);
+    // las semanas de los mesos suman las del macro y las sesiones son más que las semanas
+    const sum = (xs: { weeks: number }[]) => xs.reduce((a, x) => a + x.weeks, 0);
+    expect(sum(me.periods)).toBe(ma.periods[0].weeks);
+    expect(wk.periods.length).toBe(ma.periods[0].weeks);
+    expect(se.periods.length).toBeGreaterThan(wk.periods.length);
+    expect((await get(`/api/athletes/${id}/analysis?granularity=year`)).statusCode).toBe(400);
+  });
+});
+
 describe('GET /athletes/:id/analysis (Analizar: una sola respuesta, solo lectura)', () => {
   it('trae períodos, bloques, distribución, récords y TTP, y es determinista', async () => {
     for (const id of ids) {

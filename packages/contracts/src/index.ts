@@ -1044,6 +1044,33 @@ export interface DistributionBasis {
   muscles: DistributionWeek['muscles'];
   patterns: DistributionWeek['patterns'];
 }
+export interface AnalysisStructure {
+  macros: {
+    id: string;
+    name: string;
+    objective: string | null;
+    status: 'activo' | 'cerrado' | 'planificado';
+    startDate: string;
+    endDate: string | null;
+    mesos: {
+      blockKey: string;
+      name: string;
+      objective: string | null;
+      startDate: string | null;
+      endDate: string | null;
+    }[];
+  }[];
+  /** Mesos que no pertenecen a ningún macro. */
+  looseMesos: {
+    blockKey: string;
+    name: string;
+    objective: string | null;
+    startDate: string | null;
+    endDate: string | null;
+  }[];
+  /** Macro cuyas fechas se usaron en lugar de from/to (null = se usó el período elegido). */
+  selectedMacroId: string | null;
+}
 export interface AnalysisResult {
   version: string;
   athleteId: string;
@@ -1051,7 +1078,9 @@ export interface AnalysisResult {
   from: string;
   to: string;
   lift: Lift | 'ALL';
-  granularity: 'week' | 'session';
+  granularity: 'macro' | 'meso' | 'week' | 'session';
+  /** Macro > meso declarados por el coach (nombre y objetivo tal como los escribió). */
+  structure: AnalysisStructure;
   /** Registro único de métricas: la web no declara magnitudes por su cuenta. */
   metrics: AnalysisMetric[];
   periods: PeriodRow[];

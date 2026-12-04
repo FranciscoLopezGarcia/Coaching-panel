@@ -98,7 +98,9 @@ export function registerHistoryRoutes(app: FastifyInstance, ctx: AppContext): vo
           .optional(),
         block: z.string().min(1).optional(),
         lift: z.enum(['SQ', 'BP', 'DL', 'ALL']).default('ALL'),
-        granularity: z.enum(['week', 'session']).default('week'),
+        granularity: z.enum(['macro', 'meso', 'week', 'session']).default('week'),
+        /** Macro a analizar: reemplaza from/to por sus fechas. */
+        macro: z.string().min(1).optional(),
         /** Origen de la comparación de bloques: lo previsto o lo realizado. */
         source: z.enum(['planned', 'actual']).default('actual'),
       }),
@@ -111,6 +113,7 @@ export function registerHistoryRoutes(app: FastifyInstance, ctx: AppContext): vo
       block: q.block,
       lift: q.lift,
       granularity: q.granularity,
+      macroId: q.macro,
       blocksSource: q.source,
     });
   });

@@ -2,8 +2,13 @@ import { MovementFilter, type Mov } from '../workspace/MovementFilter';
 import type { AnalysisResult, Scale, Source } from './types';
 import type { AnalysisState } from './state';
 
-const SOURCE_LABEL: Record<Source, string> = { real: 'Real', plan: 'Previsto', ambos: 'Ambos' };
-const SCALE_LABEL: Record<Scale, string> = { week: 'Semana', session: 'Sesión' };
+const SOURCE_LABEL: Record<Source, string> = { real: 'Real', plan: 'Previsto', ambos: 'Previsto vs real' };
+const SCALE_LABEL: Record<Scale, string> = {
+  macro: 'Macro',
+  meso: 'Meso',
+  week: 'Micro',
+  session: 'Sesión',
+};
 
 function Seg<T extends string>({
   label,
@@ -82,8 +87,25 @@ export function ControlBar({
   return (
     <div className="an-bar" role="region" aria-label="Controles de análisis">
       <MovementFilter value={mov} onChange={onMov} />
-      <Seg label="Fuente" value={state.source} options={SOURCE_LABEL} onChange={state.setSource} />
-      <Seg label="Escala" value={state.scale} options={SCALE_LABEL} onChange={state.setScale} />
+      <Seg label="Datos" value={state.source} options={SOURCE_LABEL} onChange={state.setSource} />
+      <Seg label="Nivel" value={state.scale} options={SCALE_LABEL} onChange={state.setScale} />
+      {data && data.structure.macros.length > 0 && (
+        <label className="an-ctl">
+          <span title="Con un macro elegido se usan sus fechas, no las de la cabecera">Macro</span>
+          <select value={state.macro} onChange={(e) => state.setMacro(e.target.value)}>
+            <option value="">
+              {state.scale === 'macro' || state.scale === 'meso'
+                ? 'Automático (vigente al corte)'
+                : 'Período de la cabecera'}
+            </option>
+            {data.structure.macros.map((m) => (
+              <option key={m.id} value={m.id}>
+                {m.name}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
       {data?.blocks && (
         <label className="an-ctl">
           <span>Bloque actual</span>

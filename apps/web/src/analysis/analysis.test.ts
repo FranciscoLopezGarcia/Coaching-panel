@@ -21,6 +21,9 @@ const period = (over: Partial<PeriodRow> = {}): PeriodRow => ({
   blockKey: 'A',
   weekNo: 1,
   sessionKey: null,
+  weeks: 1,
+  macroId: null,
+  label: null,
   from: '2026-06-01',
   to: '2026-06-07',
   future: false,
@@ -48,6 +51,11 @@ describe('presentación de períodos', () => {
   });
   it('una métrica sin versión prevista no dibuja plan', () => {
     expect(tracesFor([period()], metric({ hasPlan: false }), 'ambos', 'c')).toHaveLength(1);
+  });
+  it('etiquetas de macro y meso salen del nombre que declaró el coach', () => {
+    expect(periodLabel(period({ label: 'Macro invierno' }), 'macro')).toBe('Macro invierno');
+    expect(periodLabel(period({ label: 'Acumulación' }), 'meso')).toBe('Acumulación');
+    expect(periodLabel(period({ label: null, blockKey: 'A' }), 'meso')).toBe('A');
   });
   it('etiquetas de período por escala', () => {
     expect(periodLabel(period(), 'week')).toMatch(/^S1 · /);

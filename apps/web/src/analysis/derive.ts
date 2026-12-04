@@ -8,10 +8,20 @@ export const valueOf = (p: PeriodRow, id: string, side: 'real' | 'plan'): number
 
 export const hasPlan = (m: AnalysisMetric | undefined): boolean => !!m?.hasPlan;
 
-/** Etiqueta corta de un período: «S2 · 08 jun» (semana del bloque) o la fecha de la sesión. */
+/** Etiqueta corta de un período: nombre del macro/meso, «S2 · 08 jun» (semana del bloque) o la fecha de la sesión. */
 export function periodLabel(p: PeriodRow, scale: Scale): string {
+  if (scale === 'macro') return p.label ?? 'Macro';
+  if (scale === 'meso') return p.label ?? p.blockKey;
   return scale === 'week' ? `S${p.weekNo} · ${dateLabel(p.from)}` : dateLabel(p.from);
 }
+
+/** Nombre del nivel para los textos de la pantalla. */
+export const LEVEL_LABEL: Record<Scale, string> = {
+  macro: 'Macro',
+  meso: 'Meso',
+  week: 'Micro (semana)',
+  session: 'Sesión',
+};
 
 /** Series para el gráfico: lo realizado (sólido) y, si corresponde, lo previsto (punteado). */
 export function tracesFor(

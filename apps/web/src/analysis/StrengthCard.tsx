@@ -3,8 +3,7 @@ import { E1rmChart, type CBlock, type CVariant } from '../workspace/BlockCharts'
 import type { Annotation } from '../workspace/OverviewChart';
 import { PerformanceCurve } from '../performance/PerformanceCurve';
 import { dateLabel, number } from '../workspace/ui';
-import type { AnalysisMetric, AnalysisResult, Lift } from './types';
-import type { AnalysisState } from './state';
+import type { AnalysisResult, Lift } from './types';
 
 const LIFT_NAME: Record<Lift, string> = { SQ: 'Sentadilla', BP: 'Banca', DL: 'Peso muerto' };
 const RECORD_TYPE: Record<string, string> = {
@@ -21,18 +20,14 @@ const RECORD_TYPE: Record<string, string> = {
 export function StrengthCard({
   data,
   mov,
-  state,
   marks,
-  metric,
   asOf,
   from,
   to,
 }: {
   data: AnalysisResult;
   mov: 'ALL' | Lift;
-  state: AnalysisState;
   marks: Annotation[];
-  metric: AnalysisMetric | undefined;
   asOf: string;
   from: string;
   to: string;
@@ -55,16 +50,6 @@ export function StrengthCard({
   return (
     <section className="an-card" id="fuerza" aria-labelledby="h-fuerza">
       <header className="an-cardhead">
-        {metric && (
-          <label className="an-all" title="Elegir el e1RM para la comparativa">
-            <input
-              type="checkbox"
-              checked={state.sel.includes(metric.id)}
-              onChange={() => state.toggle([metric.id])}
-              aria-label="Elegir e1RM para comparar"
-            />
-          </label>
-        )}
         <div>
           <h3 id="h-fuerza">Fuerza</h3>
           <p>

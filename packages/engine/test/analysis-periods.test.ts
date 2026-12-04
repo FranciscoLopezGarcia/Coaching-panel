@@ -95,3 +95,39 @@ describe('buildPeriods', () => {
     expect(buildPeriods(base(f, { from: '2026-06-08' })).map((x) => x.weekNo)).toEqual([2, 3]);
   });
 });
+
+describe('buildPeriods · macro y meso', () => {
+  function two() {
+    const f = new Fixture();
+    f.session('2026-06-01', row(100, 8, 8, 5, 3), { block: 'A', week: 1, key: 'a1' }); // 15 reps
+    f.session('2026-06-08', row(100, 8, 8, 5, 3), { block: 'A', week: 2, key: 'a2' }); // 15 reps
+    f.future('2026-06-15', [{ reps: 5, kg: 100, target: 8 }], { block: 'B', week: 1, key: 'b1' });
+    return f;
+  }
+  const macroOf = { A: { id: 'M1', name: 'Macro 1' }, B: { id: 'M1', name: 'Macro 1' } };
+  it('meso: lo acumulable va por semana y el plan futuro no se completa con lo real', () => {
+    const p = buildPeriods(
+      base(two(), { granularity: 'meso' as const, macroOf, mesoNames: { A: 'Acumulación' }, feedback: [] }),
+    );
+    expect(p.map((x) => x.key)).toEqual(['A', 'B']);
+    const a = p[0]!;
+    expect(a.weeks).toBe(2);
+    expect(a.label).toBe('Acumulación');
+    expect(a.actual?.nl).toBe(15); // 30 reps / 2 semanas
+    expect(a.actual?.nl_ratio).toBeNull();
+    const b = p[1]!;
+    expect(b.actual).toBeNull();
+    expect(b.planned?.nl).toBe(5);
+    expect(b.label).toBe('B');
+  });
+  it('macro: un solo período con todos los mesos y suelto si no tiene macro', () => {
+    const [m] = buildPeriods(base(two(), { granularity: 'macro' as const, macroOf, feedback: [] }));
+    expect(m?.key).toBe('M1');
+    expect(m?.label).toBe('Macro 1');
+    expect(m?.weeks).toBe(3);
+    expect(m?.actual?.nl).toBe(15);
+    const [loose] = buildPeriods(base(two(), { granularity: 'macro' as const, feedback: [] }));
+    expect(loose?.key).toBe('sin-macro');
+    expect(loose?.label).toBe('Sin macro');
+  });
+});

@@ -132,7 +132,7 @@ export async function buildContext(config: Config, db?: Db, today?: () => string
     coaches,
     blocks: new BlockAdmin(db, records, programmingRepo, plans),
     blockAnalysis,
-    analysis: new AnalysisService(loader, history, blockAnalysis, queries, historyService),
+    analysis: new AnalysisService(loader, history, blockAnalysis, queries, historyService, programmingRepo),
     live,
     interventionsRepo,
     programmingRepo,

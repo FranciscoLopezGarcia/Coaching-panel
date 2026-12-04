@@ -2,9 +2,14 @@ import { e1rm } from '../e1rm.js';
 import { groupMetrics } from '../metrics.js';
 import type { ActualSet, Lift, PlannedSet, SessionFeedback } from '../types.js';
 import { toViews, type SetView } from '../views.js';
-import { SERIES_PICK } from './registry.js';
+import { ANALYSIS_METRICS, SERIES_PICK } from './registry.js';
 
-export type Granularity = 'week' | 'session';
+/**
+ * macro > meso > micro (semana) > sesión. Los niveles macro y meso se calculan desde las series del tramo (no promediando
+ * semanas) y las magnitudes acumulables se expresan POR SEMANA, igual que la comparación de bloques: así un meso de 4 semanas
+ * y uno de 6 se pueden comparar y el eje de «reps/semana» es el mismo en todos los niveles.
+ */
+export type Granularity = 'macro' | 'meso' | 'week' | 'session';
 
 /** Valor de una métrica en un período; null = sin dato (nunca 0 por ausencia). */
 export type Values = Record<string, number | null>;
@@ -26,6 +31,12 @@ export interface PeriodRow {
   /** Primera y última fecha con series (calendario real). */
   from: string;
   to: string;
+  /** Semanas distintas con series en el período (1 en semana y sesión). */
+  weeks: number;
+  /** Macro al que pertenece el meso (null = meso suelto). */
+  macroId: string | null;
+  /** Nombre legible: del macro o del meso (solo en esos niveles). */
+  label: string | null;
   /** La semana (o sesión) todavía no empezó al corte. */
   future: boolean;
   /** Prevista: se calcula siempre con el plan; null si el período no tiene series previstas. */
@@ -49,6 +60,10 @@ export interface PeriodsInput {
   to: string;
   lift?: Lift | 'ALL';
   granularity: Granularity;
+  /** Meso (blockKey) → macro. Sin entrada = meso suelto. Solo se usa en los niveles macro y meso. */
+  macroOf?: Record<string, { id: string; name: string } | undefined>;
+  /** Meso (blockKey) → nombre. */
+  mesoNames?: Record<string, string | undefined>;
 }
 
 const valuesOf = (
@@ -88,18 +103,27 @@ export function buildPeriods(inp: PeriodsInput): PeriodRow[] {
   const aViews = toViews(inp.planned, inp.actual, 'actual', inp.cutoff).filter(
     (x) => (lift === 'ALL' || x.lift === lift) && x.date >= inp.from && x.date <= inp.to,
   );
-  const keyOf = (x: { blockKey: string; weekNo: number; sessionKey: string }) =>
-    inp.granularity === 'week' ? `${x.blockKey}|${x.weekNo}` : x.sessionKey;
-  const keyOfPlanned = (s: PlannedSet) =>
-    inp.granularity === 'week' ? `${s.blockKey}|${s.weekNo}` : s.sessionKey;
+  const grouped = inp.granularity === 'macro' || inp.granularity === 'meso';
+  const macroOf = (blockKey: string) => inp.macroOf?.[blockKey];
+  const keyFor = (x: { blockKey: string; weekNo: number; sessionKey: string }) =>
+    inp.granularity === 'macro'
+      ? (macroOf(x.blockKey)?.id ?? 'sin-macro')
+      : inp.granularity === 'meso'
+        ? x.blockKey
+        : inp.granularity === 'week'
+          ? `${x.blockKey}|${x.weekNo}`
+          : x.sessionKey;
+  const keyOf = keyFor;
+  const keyOfPlanned = (s: PlannedSet) => keyFor(s);
 
   const keys = new Map<string, { blockKey: string; weekNo: number; sessionKey: string | null }>();
   for (const x of [...pViews, ...aViews])
-    keys.set(keyOf(x), {
-      blockKey: x.blockKey,
-      weekNo: x.weekNo,
-      sessionKey: inp.granularity === 'session' ? x.sessionKey : null,
-    });
+    if (!(grouped && keys.has(keyOf(x))))
+      keys.set(keyOf(x), {
+        blockKey: x.blockKey,
+        weekNo: grouped ? 0 : x.weekNo,
+        sessionKey: inp.granularity === 'session' ? x.sessionKey : null,
+      });
 
   const fb = new Map(inp.feedback.map((f) => [f.sessionKey, f.endFatigue]));
   const rows: PeriodRow[] = [];
@@ -107,6 +131,7 @@ export function buildPeriods(inp: PeriodsInput): PeriodRow[] {
     const pv = pViews.filter((x) => keyOf(x) === key);
     const av = aViews.filter((x) => keyOf(x) === key);
     const dates = [...pv, ...av].map((x) => x.date).sort();
+    const weeks = new Set([...pv, ...av].map((x) => `${x.blockKey}|${x.weekNo}`)).size;
     const from = dates[0] as string;
     const to = dates[dates.length - 1] as string;
     const plannedHere = plannedSets.filter(
@@ -132,10 +157,23 @@ export function buildPeriods(inp: PeriodsInput): PeriodRow[] {
     }
     const p = pv.length ? valuesOf(pv, meta.weekNo) : null;
     const a = av.length ? valuesOf(av, meta.weekNo) : null;
+    if (grouped) {
+      // acumulables → por semana, con las semanas de cada lado (lo previsto y lo realizado no se completan entre sí)
+      const perWeek = (r: typeof p, views: SetView[]) => {
+        if (!r) return;
+        const n = new Set(views.map((x) => `${x.blockKey}|${x.weekNo}`)).size || 1;
+        for (const m of ANALYSIS_METRICS)
+          if (m.kind === 'suma' && r.values[m.id] != null) r.values[m.id] = (r.values[m.id] as number) / n;
+      };
+      perWeek(p, pv);
+      perWeek(a, av);
+    }
     if (p) p.values.e1rm = bestE1rm(pv, lift !== 'ALL');
     if (a) a.values.e1rm = bestE1rm(av, lift !== 'ALL');
     if (a) {
-      a.values.nl_ratio = p && p.values.nl ? (100 * (a.values.nl as number)) / (p.values.nl as number) : null;
+      // en macro/meso no hay ventana común entre lo previsto y lo hecho (semanas futuras): la razón no se calcula
+      a.values.nl_ratio =
+        !grouped && p && p.values.nl ? (100 * (a.values.nl as number)) / (p.values.nl as number) : null;
       a.values.rpe_dev = devN ? devSum / devN : null;
       a.values.compliance_sets = compliance.planned ? (100 * compliance.done) / compliance.planned : null;
     }
@@ -151,6 +189,14 @@ export function buildPeriods(inp: PeriodsInput): PeriodRow[] {
     rows.push({
       key,
       granularity: inp.granularity,
+      weeks,
+      macroId: macroOf(meta.blockKey)?.id ?? null,
+      label:
+        inp.granularity === 'macro'
+          ? (macroOf(meta.blockKey)?.name ?? 'Sin macro')
+          : inp.granularity === 'meso'
+            ? (inp.mesoNames?.[meta.blockKey] ?? meta.blockKey)
+            : null,
       blockKey: meta.blockKey,
       weekNo: meta.weekNo,
       sessionKey: meta.sessionKey,

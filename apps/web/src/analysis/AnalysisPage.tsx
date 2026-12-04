@@ -4,15 +4,13 @@ import { get, query } from '../workspace/api';
 import { type Mov, useMov } from '../workspace/MovementFilter';
 import { usePlanMarks } from '../workspace/planMarks';
 import { BlocksCard } from './BlocksCard';
-import { ComplianceBlock, ZonesBlock } from './BlockExtras';
-import { CompareTray, CompareView } from './CompareView';
 import { ControlBar } from './ControlBar';
 import { DistributionCard } from './DistributionCard';
-import { FamilyCard } from './FamilyCard';
-import { FAMILIES } from './families';
+import { IntentPanel } from './IntentPanel';
+import { MetricPicker, MetricsView } from './MetricsView';
 import { PeriodDrawer } from './PeriodDrawer';
 import { StrengthCard } from './StrengthCard';
-import { useAnalysisState } from './state';
+import { TABS, useAnalysisState, type Tab } from './state';
 import type { AnalysisResult, Lift, Linked, PeriodRow } from './types';
 import './analysis.css';
 import './charts.css';
@@ -20,8 +18,8 @@ import './charts.css';
 const BLOCK_COLORS = ['var(--c-gray)', 'var(--c-steel)', 'var(--c-bone)', 'var(--c-steel-dk)'];
 
 /**
- * Analizar: una sola pantalla, una sola llamada. Cada magnitud vive en UNA tarjeta con su gráfico y su tabla vinculados; las
- * magnitudes se eligen con casilleros y se comparan en conjunto. El navegador solo presenta lo que entrega el servidor.
+ * Analizar: una sola llamada y cuatro pestañas (Evolución, Fuerza, Distribución, Bloques). En Evolución hay UNA lista de
+ * magnitudes: lo que se tilda se grafica y se tabula junto, real, previsto o ambos. El navegador solo presenta lo que entrega el servidor.
  */
 export function AnalysisPage({
   id,
@@ -40,12 +38,6 @@ export function AnalysisPage({
   const [date, setDate] = useState<string | null>(null);
   const [open, setOpen] = useState<PeriodRow | null>(null);
   const linked: Linked = { date, set: setDate };
-  // Abre solo la primera familia: el resto se despliega al pedirlo (o al elegirla en el índice).
-  const [shown, setShown] = useState<string[]>(() => [FAMILIES[0]!.id]);
-  const goTo = (e: React.MouseEvent, family: string) => {
-    setShown((v) => (v.includes(family) ? v : [...v, family]));
-    scrollTo(e, family);
-  };
 
   const data = useLoad(
     () =>
@@ -58,13 +50,25 @@ export function AnalysisPage({
             to,
             lift: mov,
             granularity: state.scale,
+            macro: state.macro || (state.scale === 'macro' || state.scale === 'meso' ? 'auto' : undefined),
             block: state.block || undefined,
             source: state.source === 'plan' ? 'planned' : 'actual',
           }),
       ),
-    [id, cutoff, from, to, mov, state.scale, state.block, state.source],
+    [id, cutoff, from, to, mov, state.scale, state.macro, state.block, state.source],
   );
-  const d = data.data;
+  // El desglose (meso / semana en los que se entró) se filtra acá: es presentación, los valores ya vienen del servidor.
+  const d = useMemo(() => {
+    const raw = data.data;
+    if (!raw) return null;
+    const periods = raw.periods.filter(
+      (p) =>
+        (state.scale !== 'week' && state.scale !== 'session') ||
+        ((!state.focusBlock || p.blockKey === state.focusBlock) &&
+          (state.scale !== 'session' || state.focusWeek === null || p.weekNo === state.focusWeek)),
+    );
+    return { ...raw, periods };
+  }, [data.data, state.scale, state.focusBlock, state.focusWeek]);
   const bands = useMemo(
     () =>
       (d?.blocks?.window.blocks ?? []).map((b, i) => ({
@@ -77,127 +81,57 @@ export function AnalysisPage({
   );
   const lift: 'ALL' | Lift = mov as Mov;
 
+  const TAB_LABEL: Record<Tab, string> = {
+    evolucion: 'Evolución',
+    fuerza: 'Fuerza',
+    distribucion: 'Distribución',
+    bloques: 'Bloques y respuesta',
+  };
+
   return (
     <section className="an-page" aria-label="Análisis">
       <ControlBar data={d} asOf={cutoff} mov={mov} onMov={setMov} state={state} />
+      <div className="an-tabs" role="tablist" aria-label="Secciones del análisis">
+        {TABS.map((t) => (
+          <button
+            key={t}
+            type="button"
+            role="tab"
+            aria-selected={state.tab === t}
+            onClick={() => state.setTab(t)}
+          >
+            {TAB_LABEL[t]}
+          </button>
+        ))}
+      </div>
       {data.error && <p className="an-empty">No se pudo cargar el análisis: {data.error}</p>}
       {!d && !data.error && <p className="an-empty">Cargando análisis…</p>}
-      {d && (
+      {d && state.tab === 'evolucion' && (
         <div className="an-layout">
-          <nav className="an-rail" aria-label="Índice">
-            <ol>
-              {FAMILIES.map((f) => (
-                <li key={f.id}>
-                  <input
-                    type="checkbox"
-                    checked={f.metrics.every((m) => state.sel.includes(m))}
-                    onChange={() => state.toggle(f.metrics)}
-                    aria-label={`Elegir toda la familia ${f.title}`}
-                  />
-                  <a href={`#${f.id}`} onClick={(e) => goTo(e, f.id)}>
-                    {f.title}
-                  </a>
-                </li>
-              ))}
-              <li>
-                <input
-                  type="checkbox"
-                  checked={state.sel.includes('e1rm')}
-                  onChange={() => state.toggle(['e1rm'])}
-                  aria-label="Elegir e1RM"
-                />
-                <a href="#fuerza" onClick={(e) => scrollTo(e, 'fuerza')}>
-                  Fuerza
-                </a>
-              </li>
-              <li>
-                <span />
-                <a href="#distribucion" onClick={(e) => scrollTo(e, 'distribucion')}>
-                  Distribución
-                </a>
-              </li>
-              <li>
-                <span />
-                <a href="#bloques" onClick={(e) => scrollTo(e, 'bloques')}>
-                  Bloques y respuesta
-                </a>
-              </li>
-            </ol>
-            <button
-              type="button"
-              className="an-rail-all"
-              onClick={() => state.toggle([...FAMILIES.flatMap((f) => f.metrics), 'e1rm'])}
-            >
-              Elegir todo
-            </button>
-          </nav>
+          <MetricPicker metrics={d.metrics} state={state} />
           <div className="an-main">
-            {FAMILIES.map((f) => (
-              <FamilyCard
-                key={f.id}
-                family={f}
-                open={shown.includes(f.id)}
-                onToggle={() =>
-                  setShown((v) => (v.includes(f.id) ? v.filter((x) => x !== f.id) : [...v, f.id]))
-                }
+            <section className="an-card">
+              <IntentPanel data={d} state={state} />
+              <MetricsView
                 data={d}
-                periods={d.periods}
                 state={state}
                 linked={linked}
-                onOpen={setOpen}
                 bands={bands}
-                blockExtra={
-                  f.id === 'carga' ? (
-                    <ZonesBlock data={d} />
-                  ) : f.id === 'cumplimiento' ? (
-                    <ComplianceBlock data={d} />
-                  ) : null
-                }
+                marks={marks}
+                onOpen={setOpen}
               />
-            ))}
-            <StrengthCard
-              data={d}
-              mov={lift}
-              state={state}
-              marks={marks}
-              metric={d.metrics.find((m) => m.id === 'e1rm')}
-              asOf={cutoff}
-              from={from}
-              to={to}
-            />
-            <DistributionCard data={d} source={state.source} />
-            <BlocksCard data={d} mov={lift} />
+            </section>
           </div>
         </div>
       )}
-      {d && state.compare && state.sel.length > 0 && (
-        <CompareView
-          data={d}
-          periods={d.periods}
-          state={state}
-          linked={linked}
-          bands={bands}
-          marks={marks}
-          onOpen={setOpen}
-          onClose={() => state.setCompare(false)}
-        />
+      {d && state.tab === 'fuerza' && (
+        <StrengthCard data={d} mov={lift} marks={marks} asOf={cutoff} from={from} to={to} />
       )}
-      {d && (
-        <CompareTray
-          data={d}
-          state={state}
-          open={state.compare}
-          onOpen={() => state.setCompare(!state.compare)}
-        />
-      )}
+      {d && state.tab === 'distribucion' && <DistributionCard data={d} source={state.source} />}
+      {d && state.tab === 'bloques' && <BlocksCard data={d} mov={lift} />}
       {d && open && (
         <PeriodDrawer period={open} metrics={d.metrics} scale={state.scale} onClose={() => setOpen(null)} />
       )}
     </section>
   );
-}
-
-function scrollTo(e: React.MouseEvent, id: string) {
-  e.preventDefault();
-  document.getElementById(id)?.scrollIntoView({ block: 'start' });
 }
