@@ -222,7 +222,8 @@ export function HomeScreen({ go }: { go: (hash: string) => void }) {
   if (error) return <p className="ath-error">{error}</p>;
   if (!home) return <p className="muted">Cargando…</p>;
   const b = home.block;
-  const main = home.next ?? home.session;
+  // El acceso directo es siempre la sesión de HOY (terminada o no la anterior); sin sesión hoy, no se muestra nada.
+  const main = home.session;
   const open = (k: string) => go(`#/atleta/entreno/${encodeURIComponent(k)}`);
   return (
     <div className="ath-stack">
@@ -242,30 +243,23 @@ export function HomeScreen({ go }: { go: (hash: string) => void }) {
           </button>
         </section>
       )}
-      {main ? (
+      {home.unfinished.length > 0 && (
+        <p className="ath-pending" role="status">
+          {home.unfinished.length === 1
+            ? `Tenés pendiente terminar la sesión de ${home.unfinished[0]!.title} (${short(home.unfinished[0]!.date)}). `
+            : `Tenés pendiente terminar ${home.unfinished.length} sesiones. `}
+          <button className="ath-linkbtn" onClick={() => open(home.unfinished[0]!.key)}>
+            Abrir
+          </button>
+        </p>
+      )}
+      {main && (
         <SessionCard
           s={main}
-          label={
-            main.date === home.today
-              ? home.todaysCount > 1
-                ? `HOY · ${home.todaysCount} sesiones`
-                : 'ENTRENAMIENTO DE HOY'
-              : main.date < home.today
-                ? 'PENDIENTE DE ESTA SEMANA'
-                : 'PRÓXIMO ENTRENAMIENTO'
-          }
+          label={home.todaysCount > 1 ? `HOY · ${home.todaysCount} sesiones` : 'ENTRENAMIENTO DE HOY'}
           cta="Empezar"
           go={open}
         />
-      ) : (
-        <section className="ath-card">
-          <span className="ath-tag">HOY</span>
-          <h2>No tenés entrenamientos pendientes</h2>
-          <p className="muted">Si querés adelantar, elegí uno abajo.</p>
-        </section>
-      )}
-      {home.session && home.session.key !== main?.key && (
-        <SessionCard s={home.session} label="ENTRENAMIENTO DE HOY" cta="Ver" go={open} />
       )}
       {b && (
         <section className="ath-card">

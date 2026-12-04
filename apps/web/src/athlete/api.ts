@@ -111,6 +111,8 @@ export interface Home {
   session: SessionMeta | null;
   todaysCount: number;
   next: SessionMeta | null;
+  /** Sesiones pasadas empezadas y sin terminar, la más reciente primero. */
+  unfinished: SessionMeta[];
   block: BlockInfo | null;
   checkin: { doneToday: boolean; today: Checkin | null; recent: Checkin[] };
 }

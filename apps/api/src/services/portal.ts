@@ -126,8 +126,8 @@ export class PortalService {
       this.records.listActual(athleteId),
       this.history.listFinishes(athleteId),
     ]);
-    // El atleta ve de la semana actual (lunes a domingo) hacia atrás: lo que todavía no llegó no se le muestra.
-    const { sun } = this.weekBounds(this.today());
+    // El atleta ve hasta la semana actual (lunes a domingo); si esa semana no tiene nada programado, ve también la siguiente que tenga.
+    const sun = this.horizon(allPlanned);
     const planned = allPlanned.filter((p) => p.plannedDate <= sun);
     const actual = new Map(actualRows.map((a) => [a.plannedSetId, a]));
     const finished = new Map(finishes.map((f) => [f.sessionKey, f]));
@@ -272,6 +272,19 @@ export class PortalService {
     return { mon: at(-back), sun: at(6 - back) };
   }
   /**
+   * Hasta qué fecha ve el atleta: el domingo de la semana actual. Si en esa semana no hay nada programado (atleta nuevo que arranca
+   * el lunes, semana posterior a una competencia, etc.), se abre la próxima semana que tenga sesiones.
+   */
+  private horizon(allPlanned: { plannedDate: string }[]): string {
+    const { mon, sun } = this.weekBounds(this.today());
+    if (allPlanned.some((p) => p.plannedDate >= mon && p.plannedDate <= sun)) return sun;
+    const next = allPlanned
+      .map((p) => p.plannedDate)
+      .filter((d) => d > sun)
+      .sort()[0];
+    return next ? this.weekBounds(next).sun : sun;
+  }
+  /**
    * Qué le toca al atleta: la primera sesión SIN completar de la semana actual (lunes a domingo), aunque su día ya haya pasado.
    * Si esa semana no tiene pendientes: la próxima por fecha; y si no hay futuras, la pendiente más reciente.
    */
@@ -298,7 +311,7 @@ export class PortalService {
       this.blockFeedback.list(athleteId),
     ]);
     const t = this.today();
-    const { sun } = this.weekBounds(t);
+    const sun = this.horizon(all);
     const actual = new Map(actualRows.map((a) => [a.plannedSetId, a.status]));
     return [...new Set(all.map((s) => s.blockKey))]
       .flatMap((blockKey) => {
@@ -360,6 +373,11 @@ export class PortalService {
     const todays = all.filter((s) => s.date === t);
     const session = todays.find((s) => s.status !== 'done') ?? todays[0] ?? null;
     const next = this.nextOf(all);
+    // Sesiones pasadas sin terminar (empezadas o no, con series faltantes o sin «Finalizar»), solo de la última semana.
+    const since = new Date(Date.parse(`${t}T00:00:00Z`) - 7 * 86400000).toISOString().slice(0, 10);
+    const unfinished = all
+      .filter((s) => s.date < t && s.date >= since && (s.status !== 'done' || !s.finished))
+      .reverse();
     const current = this.currentOf(all, mesos);
     const todayCheck = checks.find((c) => c.date === t) ?? null;
     return {
@@ -369,6 +387,7 @@ export class PortalService {
       session,
       todaysCount: todays.length,
       next,
+      unfinished,
       block: current
         ? await this.block(athleteId, current.blockKey, current.weekNo, { planned: loaded.planned, mesos })
         : null,
@@ -547,12 +566,9 @@ export class PortalService {
       pain?: number | null;
     },
   ) {
-    const { sun } = this.weekBounds(this.today());
-    if (
-      !(await this.records.listActivePlanned(athleteId)).some(
-        (p) => p.id === b.plannedSetId && p.plannedDate <= sun,
-      )
-    )
+    const allPlanned = await this.records.listActivePlanned(athleteId);
+    const sun = this.horizon(allPlanned);
+    if (!allPlanned.some((p) => p.id === b.plannedSetId && p.plannedDate <= sun))
       throw new UnprocessableError('Esa serie no existe en tu plan.');
     await this.records.upsertActual(
       athleteId,

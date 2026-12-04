@@ -481,3 +481,44 @@ describe('bloque actual en el Home: manda la fecha, no lo pendiente', () => {
     expect(keys.sort()).toEqual(['s-b2-1', 's-viejo']);
   });
 });
+
+describe('semana siguiente y sesiones sin terminar', () => {
+  const mk = async (name: string, email: string, sets: ReturnType<typeof set>[]) => {
+    const id = (await j(call('POST', '/api/athletes', { name }))).id;
+    await call('PUT', `/api/athletes/${id}/account`, { email, password: 'claveclave1' });
+    await call('POST', `/api/athletes/${id}/plan`, { sets, status: 'aplicado' });
+    return (await j(call('POST', '/api/auth/login', { email, password: 'claveclave1' }))).token as string;
+  };
+  it('si la semana actual no tiene nada programado, ve la siguiente que tenga (y solo esa)', async () => {
+    // hoy = martes 2026-11-10: nada esta semana; arranca el lunes 11-16; la del 11-23 todavía no
+    const t = await mk('Nuevo', 'nuevo@mail.com', [
+      set('n1', 's-n1', 'Remo', 1, '2026-11-16'),
+      set('n2', 's-n2', 'Remo', 1, '2026-11-23'),
+    ]);
+    const plan = await j(call('GET', '/api/me/plan', undefined, t));
+    const keys = plan.blocks.flatMap((b: { weeksList: { sessions: { key: string }[] }[] }) =>
+      b.weeksList.flatMap((w) => w.sessions.map((s) => s.key)),
+    );
+    expect(keys).toEqual(['s-n1']);
+    const home = await j(call('GET', '/api/me/home', undefined, t));
+    expect(home.session).toBeNull(); // hoy no hay sesión: no hay acceso directo
+    expect(home.next.key).toBe('s-n1');
+    expect(home.block).not.toBeNull();
+  });
+  it('avisa de la sesión empezada y sin terminar, y el acceso directo sigue siendo la de hoy', async () => {
+    const t = await mk('Pendi', 'pendi@mail.com', [
+      set('p1', 's-ayer', 'Remo', 1, '2026-11-09'),
+      set('p2', 's-ayer', 'Remo', 2, '2026-11-09'),
+      set('p3', 's-hoy2', 'Remo', 1, '2026-11-10'),
+      set('p4', 's-nunca', 'Remo', 1, '2026-11-08'), // nunca la abrió
+      set('p5', 's-vieja', 'Remo', 1, '2026-11-02'), // más de una semana: no avisa
+    ]);
+    expect(
+      (await call('PUT', '/api/me/sets', { plannedSetId: 'p1', status: 'done', kg: 100, reps: 5, rpe: 8 }, t))
+        .statusCode,
+    ).toBe(200);
+    const home = await j(call('GET', '/api/me/home', undefined, t));
+    expect(home.unfinished.map((s: { key: string }) => s.key)).toEqual(['s-ayer', 's-nunca']);
+    expect(home.session.key).toBe('s-hoy2');
+  });
+});

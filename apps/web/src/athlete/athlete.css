@@ -695,3 +695,23 @@ html {
   clip-path: var(--cut-m);
   padding: 10px 12px;
 }
+
+/* aviso chico: sesión empezada y sin terminar */
+.ath-pending {
+  margin: 0;
+  padding: 6px 10px;
+  font-size: 0.85rem;
+  background: var(--warn-bg);
+  color: var(--warn);
+  border-left: 3px solid var(--warn);
+}
+.ath-linkbtn {
+  background: none;
+  border: 0;
+  padding: 0;
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  cursor: pointer;
+}
