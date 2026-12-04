@@ -1,14 +1,8 @@
 import { MovementFilter, type Mov } from '../workspace/MovementFilter';
-import type { AnalysisResult, Scale, Source } from './types';
+import type { AnalysisResult, Source } from './types';
 import type { AnalysisState } from './state';
 
 const SOURCE_LABEL: Record<Source, string> = { real: 'Real', plan: 'Previsto', ambos: 'Previsto vs real' };
-const SCALE_LABEL: Record<Scale, string> = {
-  macro: 'Macro',
-  meso: 'Meso',
-  week: 'Micro',
-  session: 'Sesión',
-};
 
 function Seg<T extends string>({
   label,
@@ -88,24 +82,7 @@ export function ControlBar({
     <div className="an-bar" role="region" aria-label="Controles de análisis">
       <MovementFilter value={mov} onChange={onMov} />
       <Seg label="Datos" value={state.source} options={SOURCE_LABEL} onChange={state.setSource} />
-      <Seg label="Nivel" value={state.scale} options={SCALE_LABEL} onChange={state.setScale} />
-      {data && data.structure.macros.length > 0 && (
-        <label className="an-ctl">
-          <span title="Con un macro elegido se usan sus fechas, no las de la cabecera">Macro</span>
-          <select value={state.macro} onChange={(e) => state.setMacro(e.target.value)}>
-            <option value="">
-              {state.scale === 'macro' || state.scale === 'meso'
-                ? 'Automático (vigente al corte)'
-                : 'Período de la cabecera'}
-            </option>
-            {data.structure.macros.map((m) => (
-              <option key={m.id} value={m.id}>
-                {m.name}
-              </option>
-            ))}
-          </select>
-        </label>
-      )}
+      {data && data.structure.macros.length > 0 && <ScopeSelects data={data} state={state} />}
       {data?.blocks && (
         <label className="an-ctl">
           <span>Bloque actual</span>
@@ -141,5 +118,41 @@ export function ControlBar({
         </div>
       )}
     </div>
+  );
+}
+
+/** Alcance del análisis: un macro (por defecto el vigente) y, opcionalmente, uno de sus mesos. La evolución es siempre semana a semana. */
+function ScopeSelects({ data, state }: { data: AnalysisResult; state: AnalysisState }) {
+  const { macros, looseMesos, selectedMacroId } = data.structure;
+  const current = macros.find((m) => m.id === selectedMacroId);
+  const mesos = current ? current.mesos : looseMesos;
+  return (
+    <>
+      <label className="an-ctl">
+        <span title="Con un macro elegido se usan sus fechas, no las de la cabecera">Macro</span>
+        <select value={state.macro} onChange={(e) => state.setMacro(e.target.value)}>
+          <option value="">Automático (vigente al corte)</option>
+          {macros.map((m) => (
+            <option key={m.id} value={m.id}>
+              {m.name}
+            </option>
+          ))}
+          <option value="periodo">Período de la cabecera</option>
+        </select>
+      </label>
+      {mesos.length > 0 && (
+        <label className="an-ctl">
+          <span>Meso</span>
+          <select value={state.focusBlock} onChange={(e) => state.setMeso(e.target.value)}>
+            <option value="">Todo el macro</option>
+            {mesos.map((m) => (
+              <option key={m.blockKey} value={m.blockKey}>
+                {m.name}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
+    </>
   );
 }

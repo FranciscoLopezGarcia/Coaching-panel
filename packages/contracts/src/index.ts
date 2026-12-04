@@ -1084,6 +1084,8 @@ export interface AnalysisResult {
   /** Registro único de métricas: la web no declara magnitudes por su cuenta. */
   metrics: AnalysisMetric[];
   periods: PeriodRow[];
+  /** Resumen por macro y por meso del mismo rango (acumulables por semana): filas «total» de la tabla. */
+  rollups: PeriodRow[];
   /** Comparación de bloques (actual + 3 previos), e1RM por variante, zonas, cumplimiento y señal A/B. Null si no hay bloques. */
   blocks: BlockAnalysisResult | null;
   /** Series equivalentes por músculo y volumen por patrón, por semana calendario (real y previsto por separado). */

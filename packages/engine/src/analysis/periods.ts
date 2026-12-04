@@ -2,6 +2,7 @@ import { e1rm } from '../e1rm.js';
 import { groupMetrics } from '../metrics.js';
 import type { ActualSet, Lift, PlannedSet, SessionFeedback } from '../types.js';
 import { toViews, type SetView } from '../views.js';
+import { addStress, stressOfSet, zeroStress } from '../si.js';
 import { ANALYSIS_METRICS, SERIES_PICK } from './registry.js';
 
 /**
@@ -20,6 +21,12 @@ export interface PeriodCompliance {
   skipped: number;
   /** Previstas sin registro: faltante, no omitidas. */
   unknown: number;
+}
+
+/** Series que entraron en un valor parcial sobre el total del período. Solo aparece cuando falta dato (nunca se completa con supuestos). */
+export interface Cover {
+  used: number;
+  total: number;
 }
 
 export interface PeriodRow {
@@ -43,6 +50,11 @@ export interface PeriodRow {
   planned: Values | null;
   /** Realizada: null si no hay series hechas al corte. Plan y real nunca se completan entre sí. */
   actual: Values | null;
+  /**
+   * Cobertura de los valores PARCIALES: el tonelaje y el SI se calculan con las series que tienen kg / RPE y acá se informa
+   * cuántas fueron sobre el total. Sin entrada = el valor es completo (o null si no hay ningún dato).
+   */
+  coverage: { planned: Record<string, Cover>; actual: Record<string, Cover> };
   /** Series sin RPE real o sin referencia: explican valores faltantes sin esconderlos. */
   quality: { siMissing: number; pctMissing: number };
   compliance: PeriodCompliance;
@@ -157,6 +169,31 @@ export function buildPeriods(inp: PeriodsInput): PeriodRow[] {
     }
     const p = pv.length ? valuesOf(pv, meta.weekNo) : null;
     const a = av.length ? valuesOf(av, meta.weekNo) : null;
+    const cover = { planned: {} as Record<string, Cover>, actual: {} as Record<string, Cover> };
+    // El tonelaje y el SI del motor son «todo o nada». Para ver la evolución con datos reales (series sin RPE o sin kg) se calculan
+    // acá con las series que sí tienen el dato y se informa la cobertura. El motor de reglas no usa estos valores.
+    const partial = (r: typeof p, views: SetView[], side: 'planned' | 'actual') => {
+      if (!r) return;
+      const withKg = views.filter((x) => x.kg !== null);
+      const withRpe = views.filter((x) => x.rpe !== null);
+      if (r.values.tonnage === null && withKg.length) {
+        r.values.tonnage = withKg.reduce((t, x) => t + (x.kg as number) * x.reps, 0);
+        cover[side].tonnage = { used: withKg.length, total: views.length };
+      }
+      if (r.values.si_total === null && withRpe.length) {
+        const si = withRpe.reduce(
+          (acc, x) => addStress(acc, stressOfSet(x.reps, x.rpe as number)),
+          zeroStress(),
+        );
+        r.values.si_total = si.total;
+        r.values.si_central = si.central;
+        r.values.si_peripheral = si.peripheral;
+        for (const id of ['si_total', 'si_central', 'si_peripheral'])
+          cover[side][id] = { used: withRpe.length, total: views.length };
+      }
+    };
+    partial(p, pv, 'planned');
+    partial(a, av, 'actual');
     if (grouped) {
       // acumulables → por semana, con las semanas de cada lado (lo previsto y lo realizado no se completan entre sí)
       const perWeek = (r: typeof p, views: SetView[]) => {
@@ -190,6 +227,7 @@ export function buildPeriods(inp: PeriodsInput): PeriodRow[] {
       key,
       granularity: inp.granularity,
       weeks,
+      coverage: cover,
       macroId: macroOf(meta.blockKey)?.id ?? null,
       label:
         inp.granularity === 'macro'

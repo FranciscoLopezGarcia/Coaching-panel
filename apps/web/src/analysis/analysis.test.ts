@@ -22,6 +22,7 @@ const period = (over: Partial<PeriodRow> = {}): PeriodRow => ({
   weekNo: 1,
   sessionKey: null,
   weeks: 1,
+  coverage: { planned: {}, actual: {} },
   macroId: null,
   label: null,
   from: '2026-06-01',

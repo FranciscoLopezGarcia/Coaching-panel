@@ -10,7 +10,7 @@ export function IntentPanel({ data, state }: { data: AnalysisResult; state: Anal
   const { macros, looseMesos } = data.structure;
   const shownKeys = new Set(data.periods.map((p) => p.blockKey));
   const macro =
-    macros.find((m) => m.id === state.macro) ??
+    macros.find((m) => m.id === data.structure.selectedMacroId) ??
     macros.find((m) => m.mesos.some((x) => shownKeys.has(x.blockKey)));
   const mesos = (macro?.mesos ?? looseMesos).filter(
     (m) =>

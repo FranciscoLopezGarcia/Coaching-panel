@@ -23,6 +23,16 @@ export const LEVEL_LABEL: Record<Scale, string> = {
   session: 'Sesión',
 };
 
+/**
+ * Un valor parcial con menos de la mitad de las series no se dibuja: una línea de «previsto» calculada con el 6 % de las series
+ * parece un plan casi en cero. Ese valor sigue en la tabla, con su cobertura. Es un criterio de presentación, no de cálculo.
+ */
+export const MIN_COVER = 0.5;
+export const lowCover = (p: PeriodRow, id: string, side: 'real' | 'plan'): boolean => {
+  const c = (side === 'real' ? p.coverage.actual : p.coverage.planned)[id];
+  return !!c && c.used / c.total < MIN_COVER;
+};
+
 /** Series para el gráfico: lo realizado (sólido) y, si corresponde, lo previsto (punteado). */
 export function tracesFor(
   periods: PeriodRow[],
@@ -35,7 +45,10 @@ export function tracesFor(
     out.push({
       label: metric.label,
       color,
-      points: periods.map((p) => ({ date: p.from, value: valueOf(p, metric.id, 'real') })),
+      points: periods.map((p) => ({
+        date: p.from,
+        value: lowCover(p, metric.id, 'real') ? null : valueOf(p, metric.id, 'real'),
+      })),
     });
   if (source !== 'real' && metric.hasPlan)
     out.push({
@@ -43,7 +56,10 @@ export function tracesFor(
       color,
       dashed: true,
       legend: 'previsto',
-      points: periods.map((p) => ({ date: p.from, value: valueOf(p, metric.id, 'plan') })),
+      points: periods.map((p) => ({
+        date: p.from,
+        value: lowCover(p, metric.id, 'plan') ? null : valueOf(p, metric.id, 'plan'),
+      })),
     });
   return out;
 }

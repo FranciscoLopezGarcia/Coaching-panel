@@ -34,11 +34,11 @@ describe('niveles macro > meso > micro > sesión', () => {
     );
     expect(ma.structure.selectedMacroId).toBe(macro.id);
     expect(ma.from).toBe(macro.startDate);
-    // nivel macro: el total del macro y, debajo, sus mesos
-    expect(ma.periods[0].granularity).toBe('macro');
-    expect(ma.periods[0].label).toBe(macro.name);
-    expect(ma.periods.slice(1).every((p: { granularity: string }) => p.granularity === 'meso')).toBe(true);
-    expect(ma.periods.slice(1)).toHaveLength(macro.mesos.length);
+    // la evolución viaja siempre por semana (o sesión); el total del macro y de sus mesos va aparte
+    expect(ma.periods.every((p: { granularity: string }) => p.granularity === 'macro')).toBe(true);
+    expect(ma.rollups[0].granularity).toBe('macro');
+    expect(ma.rollups[0].label).toBe(macro.name);
+    expect(ma.rollups.slice(1).every((p: { granularity: string }) => p.granularity === 'meso')).toBe(true);
     expect(me.periods.length).toBe(macro.mesos.length);
     // las semanas de los mesos suman las del macro y las sesiones son más que las semanas
     const sum = (xs: { weeks: number }[]) => xs.reduce((a, x) => a + x.weeks, 0);

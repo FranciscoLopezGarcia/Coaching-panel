@@ -50,7 +50,7 @@ export function AnalysisPage({
             to,
             lift: mov,
             granularity: state.scale,
-            macro: state.macro || (state.scale === 'macro' || state.scale === 'meso' ? 'auto' : undefined),
+            macro: state.macro === 'periodo' ? undefined : state.macro || 'auto',
             block: state.block || undefined,
             source: state.source === 'plan' ? 'planned' : 'actual',
           }),
@@ -63,19 +63,27 @@ export function AnalysisPage({
     if (!raw) return null;
     const periods = raw.periods.filter(
       (p) =>
-        (state.scale !== 'week' && state.scale !== 'session') ||
-        ((!state.focusBlock || p.blockKey === state.focusBlock) &&
-          (state.scale !== 'session' || state.focusWeek === null || p.weekNo === state.focusWeek)),
+        (!state.focusBlock || p.blockKey === state.focusBlock) &&
+        (state.focusWeek === null || p.weekNo === state.focusWeek),
     );
     return { ...raw, periods };
   }, [data.data, state.scale, state.focusBlock, state.focusWeek]);
+  // Número de semana dentro del macro (1..N), aunque se esté mirando un solo meso.
+  const ordinals = useMemo(() => {
+    const m = new Map<string, number>();
+    if (state.scale === 'week') (data.data?.periods ?? []).forEach((x, i) => m.set(x.key, i + 1));
+    return m;
+  }, [data.data, state.scale]);
   const bands = useMemo(
     () =>
       (d?.blocks?.window.blocks ?? []).map((b, i) => ({
         from: b.start,
         to: b.end,
         color: BLOCK_COLORS[i % 4] as string,
-        label: `B${i} · ${b.blockKey}`,
+        label:
+          [...(d?.structure.macros.flatMap((m) => m.mesos) ?? []), ...(d?.structure.looseMesos ?? [])].find(
+            (m) => m.blockKey === b.blockKey,
+          )?.name ?? b.blockKey,
       })),
     [d],
   );
@@ -118,6 +126,7 @@ export function AnalysisPage({
                 linked={linked}
                 bands={bands}
                 marks={marks}
+                ordinals={ordinals}
                 onOpen={setOpen}
               />
             </section>

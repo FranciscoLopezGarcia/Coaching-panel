@@ -131,3 +131,29 @@ describe('buildPeriods · macro y meso', () => {
     expect(loose?.label).toBe('Sin macro');
   });
 });
+
+describe('buildPeriods · valores parciales con cobertura', () => {
+  it('el SI y el tonelaje se calculan con las series que tienen RPE/kg y se informa la cobertura; el motor no cambia', () => {
+    const f = new Fixture();
+    f.session(
+      '2026-06-01',
+      [
+        { reps: 5, kg: 100, rpe: 8, target: 8 },
+        { reps: 5, kg: 100, rpe: null, target: 8 },
+        { reps: 5, kg: null, rpe: 9, target: 8 },
+      ],
+      { block: 'A', week: 1, key: 'p1' },
+    );
+    const [w] = buildPeriods(base(f, { feedback: [] }));
+    expect(w?.actual?.tonnage).toBe(1000); // 2 series con kg × 5 reps × 100
+    expect(w?.coverage.actual.tonnage).toEqual({ used: 2, total: 3 });
+    expect(w?.actual?.si_total).toBeGreaterThan(0);
+    expect(w?.coverage.actual.si_total).toEqual({ used: 2, total: 3 });
+    // el plan sí tiene todo: valor completo, sin entrada de cobertura
+    expect(w?.coverage.planned.tonnage).toBeUndefined();
+  });
+  it('una semana completa no lleva marca de cobertura', () => {
+    const [w1] = buildPeriods(base(fx()));
+    expect(w1?.coverage.actual).toEqual({});
+  });
+});

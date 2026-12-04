@@ -86,19 +86,28 @@ export class AnalysisService {
     const auto = started.find((m) => m.endDate === null || m.endDate >= o.asOf) ?? started[0];
     const macro =
       o.macroId === 'auto' ? auto : o.macroId ? macros.find((m) => m.id === o.macroId) : undefined;
-    // con un macro elegido, el período de análisis son las fechas del macro (o hasta el último meso si está abierto)
+    // Con un macro elegido el período es TODO el macro: sus fechas y, si no las tiene, lo que abarca su plan (también las semanas
+    // futuras, que son lo previsto). Se toma el rango más amplio entre lo declarado y lo planificado.
+    const macroKeys = new Set(
+      structure.macros.find((m) => m.id === macro?.id)?.mesos.map((x) => x.blockKey) ?? [],
+    );
+    const planDates = k.plannedSets
+      .filter((x) => macroKeys.has(x.blockKey) && !x.isWarmup)
+      .map((x) => x.plannedDate)
+      .sort();
+    const declared = macro
+      ? [
+          macro.endDate,
+          ...(structure.macros.find((m) => m.id === macro.id)?.mesos.map((x) => x.endDate) ?? []),
+        ].filter((x): x is string => !!x)
+      : [];
     const macroEnd = macro
-      ? (macro.endDate ??
-        structure.macros
-          .find((m) => m.id === macro.id)
-          ?.mesos.map((x) => x.endDate)
-          .filter((x): x is string => !!x)
-          .sort()
-          .pop() ??
-        o.asOf)
+      ? [...declared, planDates[planDates.length - 1] ?? o.asOf].sort().pop()
       : undefined;
     structure.selectedMacroId = macro?.id ?? null;
-    const from = macro ? macro.startDate : (o.from ?? addDays(o.asOf, -182));
+    const from = macro
+      ? [macro.startDate, planDates[0] ?? macro.startDate].sort()[0]!
+      : (o.from ?? addDays(o.asOf, -182));
     const to = macroEnd ?? o.to ?? o.asOf;
     const macroOf: Record<string, { id: string; name: string }> = {};
     const mesoNames: Record<string, string> = {};
@@ -120,9 +129,9 @@ export class AnalysisService {
         macroOf,
         mesoNames,
       });
-    // En el nivel macro viaja el total del macro y, debajo, sus mesos: un solo punto no permite ver la evolución interna.
-    const periods =
-      o.granularity === 'macro' ? [...periodsOf('macro'), ...periodsOf('meso')] : periodsOf(o.granularity);
+    const periods = periodsOf(o.granularity);
+    // Totales del macro y de cada meso (promedio por semana) para la fila de resumen; la evolución se ve siempre semana a semana.
+    const rollups = [...periodsOf('macro'), ...periodsOf('meso')];
     const blocks = await this.blockAnalysis.build(athleteId, {
       asOf: o.asOf,
       block: o.block,
@@ -192,6 +201,7 @@ export class AnalysisService {
       structure,
       metrics: ANALYSIS_METRICS,
       periods,
+      rollups,
       blocks,
       distribution: { actual, planned },
       records: recs.records.map((r) => ({
