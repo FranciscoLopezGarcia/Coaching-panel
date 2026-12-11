@@ -1,4 +1,5 @@
 import { useRef, useState, type MouseEvent, type ReactNode } from 'react';
+import { ChartTip } from './ChartTip';
 import type { Annotation } from './OverviewChart';
 import { dateLabel, number } from './ui';
 
@@ -74,16 +75,9 @@ function useTip() {
     setTip({ x: e.clientX - r.left, y: e.clientY - r.top, node });
   };
   const view = tip && (
-    <div
-      className="chart-tip"
-      style={{
-        left: tip.x,
-        top: tip.y,
-        transform: `translate(${tip.x > 480 ? 'calc(-100% - 14px)' : '14px'}, 12px)`,
-      }}
-    >
+    <ChartTip x={tip.x} y={tip.y}>
       {tip.node}
-    </div>
+    </ChartTip>
   );
   return { ref, show, hide: () => setTip(null), view };
 }

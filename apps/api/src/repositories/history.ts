@@ -31,17 +31,45 @@ const mapV = (r: VRaw): PlanSnapshot => ({
   sets: (JSON.parse(r.content) as Record<string, unknown>[]).map(upgradePlannedSet),
 });
 
+const VERSIONS_BATCH_BYTES = 4_000_000;
+
 /** Versiones del plan, eventos de cambio detectados, feedback de sesión, revisiones técnicas y competencias. */
 export class HistoryRepo {
   constructor(private db: Db) {}
 
+  /**
+   * Todas las versiones, en orden. El contenido puede sumar decenas de MB: Turso corta las respuestas grandes
+   * («Resource exhausted»), así que se leen en tandas de ~4 MB, elegidas por tamaño. El resultado es idéntico.
+   */
   async listVersions(athleteId: string): Promise<PlanSnapshot[]> {
-    return (
-      (await this.db.all(
-        'SELECT * FROM plan_versions WHERE athlete_id = ? ORDER BY seq',
+    const sizes = (await this.db.all(
+      'SELECT seq, LENGTH(content) AS n FROM plan_versions WHERE athlete_id = ? ORDER BY seq',
+      athleteId,
+    )) as { seq: number; n: number }[];
+    const batches: [number, number][] = [];
+    let from = 0;
+    let acc = 0;
+    sizes.forEach((r, i) => {
+      if (acc > 0 && acc + r.n > VERSIONS_BATCH_BYTES) {
+        batches.push([from, sizes[i - 1]!.seq]);
+        from = r.seq;
+        acc = 0;
+      }
+      if (acc === 0) from = r.seq;
+      acc += r.n;
+    });
+    if (sizes.length) batches.push([from, sizes[sizes.length - 1]!.seq]);
+    const out: PlanSnapshot[] = [];
+    for (const [a, b] of batches) {
+      const rows = (await this.db.all(
+        'SELECT * FROM plan_versions WHERE athlete_id = ? AND seq BETWEEN ? AND ? ORDER BY seq',
         athleteId,
-      )) as VRaw[]
-    ).map(mapV);
+        a,
+        b,
+      )) as VRaw[];
+      for (const r of rows) out.push(mapV(r));
+    }
+    return out;
   }
   async latestApplied(athleteId: string): Promise<PlanSnapshot | null> {
     const r = (await this.db.get(

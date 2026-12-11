@@ -84,5 +84,6 @@ export * from './progression.js';
 
 export * from './block-analysis/index.js';
 export * from './analysis/index.js';
+export * from './trends/index.js';
 export * from './block-export.js';
 export * from './planning-status.js';

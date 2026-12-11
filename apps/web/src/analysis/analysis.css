@@ -819,3 +819,120 @@
   max-width: 200px;
   text-align: right;
 }
+
+.an-intent summary {
+  cursor: pointer;
+  font-size: 0.85rem;
+  color: var(--muted);
+  padding: 2px 0 6px;
+}
+
+/* Pantallas angostas: el gráfico primero, las magnitudes como fichas compactas debajo */
+@media (max-width: 1000px) {
+  .an-layout {
+    display: flex;
+    flex-direction: column;
+  }
+  .an-main {
+    width: 100%;
+  }
+  .an-rail {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 10px;
+    padding: 10px;
+  }
+  .an-rail fieldset {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    width: 100%;
+    margin: 0;
+  }
+  .an-rail legend {
+    width: 100%;
+    float: left;
+    padding: 4px 0 0;
+  }
+  .an-rail label {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 34px;
+    padding: 0 10px;
+    border: 1px solid var(--line);
+  }
+  .an-rail label:has(input:checked) {
+    background: var(--c-steel);
+    color: var(--text);
+    border-color: var(--c-steel);
+  }
+  .an-rail label small {
+    display: none;
+  }
+  .an-rail-all {
+    width: 100%;
+  }
+  .an-tabs {
+    overflow-x: auto;
+    white-space: nowrap;
+    scrollbar-width: none;
+  }
+  .an-tabs button {
+    flex: none;
+    padding: 9px 12px;
+  }
+  .an-page {
+    min-width: 0;
+  }
+}
+
+.an-rail summary {
+  display: none;
+}
+@media (max-width: 1000px) {
+  .an-rail summary {
+    display: block;
+    cursor: pointer;
+    font-size: 0.88rem;
+    padding: 6px 0;
+  }
+  .an-rail details[open] summary {
+    margin-bottom: 6px;
+    color: var(--muted);
+  }
+  .an-rail details {
+    width: 100%;
+  }
+}
+
+.an-chart .overview-chart svg {
+  min-height: 0;
+}
+@media (max-width: 800px) {
+  .an-bar {
+    position: static;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px 12px;
+    align-items: end;
+  }
+  .an-bar > :nth-child(1),
+  .an-bar > :nth-child(2),
+  .an-bar > .an-export {
+    grid-column: 1 / -1;
+  }
+  .an-ctl select {
+    width: 100%;
+    min-width: 0;
+  }
+  .an-rail {
+    width: 100%;
+    box-sizing: border-box;
+  }
+}
+@media (max-width: 1000px) {
+  .an-layout {
+    align-items: stretch;
+  }
+}

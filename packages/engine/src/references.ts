@@ -25,7 +25,10 @@ export interface ReferenceInfo {
   version: string | null;
 }
 
-/** Referencia vigente a una fecha: la última con asOf ≤ fecha. Nunca mira hacia adelante. */
+/**
+ * Referencia vigente a una fecha: la última con asOf ≤ fecha. Nunca mira hacia adelante.
+ * Con la misma fecha gana la cargada después (el orden de `refs` es el de carga), no un desempate por id.
+ */
 export function referenceAt(
   refs: StrengthReference[],
   exerciseName: string,
@@ -34,7 +37,7 @@ export function referenceAt(
   let best: StrengthReference | null = null;
   for (const r of refs) {
     if (r.exerciseName !== exerciseName || r.asOf > date) continue;
-    if (!best || r.asOf > best.asOf || (r.asOf === best.asOf && r.id > best.id)) best = r;
+    if (!best || r.asOf >= best.asOf) best = r;
   }
   return best;
 }

@@ -1,4 +1,5 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { ChartTip } from './ChartTip';
 import { usePlanMarks } from './planMarks';
 import { number, dateLabel } from './ui';
 export interface Trace {
@@ -91,6 +92,16 @@ export function OverviewChart({
   const marks = annotations ?? planChanges;
   const box = useRef<HTMLElement | null>(null);
   const [hover, setHover] = useState<{ date: string; left: number } | null>(null);
+  // Ancho real disponible: en pantallas angostas el gráfico se dibuja a su tamaño (no se achica uno de 720–1040 y las letras quedan ilegibles).
+  const [px, setPx] = useState(0);
+  useEffect(() => {
+    const el = box.current;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(() => setPx(el.clientWidth));
+    ro.observe(el);
+    setPx(el.clientWidth);
+    return () => ro.disconnect();
+  }, []);
   const values = traces.flatMap((t) => t.points.flatMap((p) => (p.value === null ? [] : [p.value])));
   if (!values.length) return <p className="small chart-empty">Sin registros comparables.</p>;
   const dates = traces.flatMap((t) =>
@@ -107,8 +118,10 @@ export function OverviewChart({
       ? Math.max(0, Math.floor((vmin - span * 0.25) / 5) * 5)
       : Math.min(0, vmin);
   const high = domain ? domain[1] : zoom ? rawHigh + span * 0.2 : rawHigh * 1.08 || 1;
-  const W = width ?? 720;
-  const H = height ?? 340;
+  const baseW = width ?? 720;
+  const narrow = px > 0 && px < baseW;
+  const W = narrow ? Math.max(300, Math.round(px)) : baseW;
+  const H = narrow ? Math.max(240, Math.min(height ?? 340, 300)) : (height ?? 340);
   const L = 62;
   const R = 16;
   const T = 16;
@@ -306,11 +319,7 @@ export function OverviewChart({
         })}
       </svg>
       {hover && (
-        <div
-          className="chart-tip"
-          style={{ left: Math.min(Math.max(hover.left + 14, 6), 9999) }}
-          role="status"
-        >
+        <ChartTip x={hover.left}>
           <strong>{long(hover.date)}</strong>
           {live.map((t, i) => {
             const d = detail(t);
@@ -337,7 +346,7 @@ export function OverviewChart({
               </div>
             );
           })}
-        </div>
+        </ChartTip>
       )}
       <figcaption>
         {live.map((t, i) => (

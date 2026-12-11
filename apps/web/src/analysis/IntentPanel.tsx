@@ -18,10 +18,13 @@ export function IntentPanel({ data, state }: { data: AnalysisResult; state: Anal
       (macro ? true : shownKeys.has(m.blockKey)),
   );
   if (!macro && !mesos.length) return null;
+  // En pantallas angostas empieza cerrado para que el gráfico quede a la vista.
+  const narrow = typeof window !== 'undefined' && window.matchMedia('(max-width: 800px)').matches;
   const when = (a: string | null, b: string | null) =>
     a && b ? `${dateLabel(a)} a ${dateLabel(b)}` : 'sin fechas';
   return (
-    <section className="an-intent" aria-label="Qué se busca">
+    <details className="an-intent" aria-label="Qué se busca" open={!narrow}>
+      <summary>Qué se busca</summary>
       {macro && (
         <p className="an-intent-macro">
           <b>{macro.name}</b>
@@ -40,6 +43,6 @@ export function IntentPanel({ data, state }: { data: AnalysisResult; state: Anal
           ))}
         </ul>
       )}
-    </section>
+    </details>
   );
 }

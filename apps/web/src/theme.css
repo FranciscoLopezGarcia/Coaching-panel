@@ -853,8 +853,8 @@ dialog,
   position: absolute;
   top: 8px;
   z-index: 30;
-  max-width: 360px;
-  min-width: 240px;
+  max-width: min(360px, calc(100% - 8px));
+  min-width: min(240px, calc(100% - 8px));
   background: var(--tip-bg);
   color: var(--tip-text);
   border-radius: 0;
@@ -866,9 +866,12 @@ dialog,
   display: grid;
   gap: 6px;
 }
+.chart-tip strong::first-letter {
+  text-transform: uppercase;
+}
 .chart-tip strong {
   font-size: 13px;
-  text-transform: capitalize;
+  text-transform: none;
   color: #fff;
 }
 .chart-tip-row {

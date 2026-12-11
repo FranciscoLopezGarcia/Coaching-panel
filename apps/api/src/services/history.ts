@@ -7,6 +7,8 @@ import {
   emptyQuality,
   executionDeviations,
   followUps,
+  LIFTS,
+  primaryVariants,
   summarizeBlocks,
   summarizeFamilies,
   toViews,
@@ -17,6 +19,7 @@ import {
   type Exposure,
   type FamilySummary,
   type Lift,
+  type PrimaryVariant,
 } from '@coaching/engine';
 import type { CompareQuery, EventWithFollowUp, PlanVersionRow, SessionRow } from '@coaching/contracts';
 import type { HistoryRepo } from '../repositories/history.js';
@@ -109,13 +112,36 @@ export class HistoryService {
     athleteId: string,
     cutoff: string,
   ): Promise<
-    Partial<Record<Lift, { exposures: Exposure[]; records: { reps: number; kg: number; date: string }[] }>>
+    Partial<
+      Record<
+        Lift,
+        {
+          exposures: Exposure[];
+          records: { reps: number; kg: number; date: string }[];
+          primaries: PrimaryVariant[];
+        }
+      >
+    >
   > {
     const d = await this.loader.load(athleteId);
     const amap = new Map(d.actual.map((a) => [a.plannedSetId, a]));
     const out: Partial<
-      Record<Lift, { exposures: Exposure[]; records: { reps: number; kg: number; date: string }[] }>
+      Record<
+        Lift,
+        {
+          exposures: Exposure[];
+          records: { reps: number; kg: number; date: string }[];
+          primaries: PrimaryVariant[];
+        }
+      >
     > = {};
+    const primaries = primaryVariants(d.planned, d.actual, cutoff);
+    // Un movimiento sin ejercicio de competencia (o sin series de él) igual muestra la variante primaria de sus bloques.
+    for (const lift of LIFTS) {
+      const mine = primaries.filter((x) => x.lift === lift);
+      if (mine.length && !d.competitionExercises[lift])
+        out[lift] = { exposures: [], records: [], primaries: mine };
+    }
     for (const lift of Object.keys(d.competitionExercises) as Lift[]) {
       const bench = d.planned.filter(
         (s) => s.lift === lift && s.exerciseName === d.competitionExercises[lift] && !s.isWarmup,
@@ -141,6 +167,7 @@ export class HistoryService {
       out[lift] = {
         exposures,
         records: [...best.entries()].sort((x, y) => x[0] - y[0]).map(([reps, v]) => ({ reps, ...v })),
+        primaries: primaries.filter((x) => x.lift === lift),
       };
     }
     return out;

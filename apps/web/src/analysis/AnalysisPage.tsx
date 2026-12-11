@@ -10,6 +10,7 @@ import { IntentPanel } from './IntentPanel';
 import { MetricPicker, MetricsView } from './MetricsView';
 import { PeriodDrawer } from './PeriodDrawer';
 import { StrengthCard } from './StrengthCard';
+import { TrendsCard } from './TrendsCard';
 import { TABS, useAnalysisState, type Tab } from './state';
 import type { AnalysisResult, Lift, Linked, PeriodRow } from './types';
 import './analysis.css';
@@ -18,7 +19,7 @@ import './charts.css';
 const BLOCK_COLORS = ['var(--c-gray)', 'var(--c-steel)', 'var(--c-bone)', 'var(--c-steel-dk)'];
 
 /**
- * Analizar: una sola llamada y cuatro pestañas (Evolución, Fuerza, Distribución, Bloques). En Evolución hay UNA lista de
+ * Analizar: una sola llamada y cinco pestañas (Evolución, Fuerza, Tendencias, Distribución, Bloques). En Evolución hay UNA lista de
  * magnitudes: lo que se tilda se grafica y se tabula junto, real, previsto o ambos. El navegador solo presenta lo que entrega el servidor.
  */
 export function AnalysisPage({
@@ -92,6 +93,7 @@ export function AnalysisPage({
   const TAB_LABEL: Record<Tab, string> = {
     evolucion: 'Evolución',
     fuerza: 'Fuerza',
+    tendencias: 'Tendencias',
     distribucion: 'Distribución',
     bloques: 'Bloques y respuesta',
   };
@@ -136,6 +138,7 @@ export function AnalysisPage({
       {d && state.tab === 'fuerza' && (
         <StrengthCard data={d} mov={lift} marks={marks} asOf={cutoff} from={from} to={to} />
       )}
+      {d && state.tab === 'tendencias' && <TrendsCard id={id} asOf={cutoff} mov={lift} state={state} />}
       {d && state.tab === 'distribucion' && <DistributionCard data={d} source={state.source} />}
       {d && state.tab === 'bloques' && <BlocksCard data={d} mov={lift} />}
       {d && open && (

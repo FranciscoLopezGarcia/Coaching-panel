@@ -6,8 +6,8 @@ import type { Mode, Scale, Source } from './types';
  * Estado de la pantalla en la URL (se comparte y se conserva al recargar): fuente (real / previsto / ambos), escala, pestaña,
  * magnitudes que se ven en el gráfico y vista (por período / por bloque).
  */
-export type Tab = 'evolucion' | 'fuerza' | 'distribucion' | 'bloques';
-export const TABS: Tab[] = ['evolucion', 'fuerza', 'distribucion', 'bloques'];
+export type Tab = 'evolucion' | 'fuerza' | 'tendencias' | 'distribucion' | 'bloques';
+export const TABS: Tab[] = ['evolucion', 'fuerza', 'tendencias', 'distribucion', 'bloques'];
 const DEFAULT_SEL = ['nl'];
 
 export interface AnalysisState {
@@ -24,6 +24,11 @@ export interface AnalysisState {
   /** Alcance: meso y semana elegidos. Sin meso = todo el macro; con semana = las sesiones de esa semana. */
   focusBlock: string;
   focusWeek: number | null;
+  /** Tendencias: alcance elegido (movimiento o variante), magnitud y semanas hacia atrás. */
+  tScope: string;
+  tMetric: string;
+  tWeeks: number;
+  setTrend: (v: { scope?: string; metric?: string; weeks?: number }) => void;
   setMacro: (id: string) => void;
   setMeso: (blockKey: string) => void;
   setWeek: (week: number | null) => void;
@@ -63,6 +68,15 @@ export function useAnalysisState(): AnalysisState {
     macro: q.get('amacro') ?? '',
     focusBlock: q.get('fb') ?? '',
     focusWeek: q.get('fw') ? Number(q.get('fw')) : null,
+    tScope: q.get('ts') ?? '',
+    tMetric: q.get('tm') ?? 'e1rm',
+    tWeeks: Number(q.get('tw')) || 16,
+    setTrend: (v) =>
+      set({
+        ...(v.scope !== undefined ? { ts: v.scope || null } : {}),
+        ...(v.metric !== undefined ? { tm: v.metric === 'e1rm' ? null : v.metric } : {}),
+        ...(v.weeks !== undefined ? { tw: v.weeks === 16 ? null : String(v.weeks) } : {}),
+      }),
     setMacro: (id) => set({ amacro: id || null, fb: null, fw: null }),
     setMeso: (b) => set({ fb: b || null, fw: null }),
     setWeek: (w) => set({ fw: w === null ? null : String(w) }),

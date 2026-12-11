@@ -1,0 +1,147 @@
+/* Tendencias: estados descriptivos. Ningún color indica «mejor» o «peor»; cada estado lleva ícono y texto. */
+.tr-weeks {
+  display: grid;
+  gap: 0.2rem;
+  font-size: 0.8rem;
+}
+.tr-state {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.3rem;
+  padding: 0 0.45rem;
+  border-left: 3px solid var(--line);
+  font-size: 0.82rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.tr-state b {
+  font-family: var(--font-data);
+}
+.tr-sube,
+.tr-baja {
+  border-left-color: var(--accent-text);
+}
+.tr-estable {
+  border-left-color: var(--c-gray);
+}
+.tr-sin_senal,
+.tr-datos_insuficientes,
+.tr-none {
+  border-left-style: dashed;
+  color: var(--muted, #8c8f94);
+}
+.tr-umbral_no_configurado {
+  border-left-color: var(--warn, #c8a64a);
+}
+.tr-na {
+  color: var(--muted, #8c8f94);
+  font-size: 0.8rem;
+}
+.tr-summary {
+  font-size: 0.85rem;
+}
+.tr-summary th,
+.tr-summary td {
+  padding-left: 0.5rem;
+  padding-right: 0.5rem;
+}
+.tr-summary th[scope='row'] {
+  text-align: left;
+  font-weight: 600;
+}
+.tr-summary th[scope='row'] button {
+  all: unset;
+  cursor: pointer;
+  text-decoration: underline;
+  text-decoration-color: var(--line);
+  text-underline-offset: 3px;
+}
+.tr-summary th[scope='row'] button:focus-visible {
+  outline: 2px solid var(--accent-text);
+  outline-offset: 2px;
+}
+.tr-summary th small {
+  display: block;
+  font-weight: 400;
+  color: var(--muted, #8c8f94);
+}
+.tr-variant th[scope='row'] {
+  padding-left: 1.6rem;
+}
+.tr-lift th[scope='row'] {
+  border-left: 3px solid var(--c-steel);
+}
+.tr-on {
+  background: var(--surface-2);
+}
+.tr-detail {
+  margin-top: 1.2rem;
+  display: grid;
+  gap: 0.8rem;
+}
+.tr-metrics {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+.tr-metrics button {
+  padding: 0.3rem 0.7rem;
+  border: 1px solid var(--line);
+  background: transparent;
+  color: inherit;
+  clip-path: var(--cut-xs);
+  cursor: pointer;
+}
+.tr-metrics button[aria-pressed='true'] {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #f2f0ea;
+}
+.tr-facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
+  gap: 0.7rem 1.2rem;
+  margin: 0;
+}
+.tr-fact {
+  display: grid;
+  gap: 0.15rem;
+  padding-left: 0.7rem;
+  border-left: 2px solid var(--line);
+}
+.tr-fact.tr-main {
+  border-left: 4px solid var(--accent);
+}
+.tr-fact dt {
+  font-size: 0.78rem;
+  color: var(--muted, #8c8f94);
+}
+.tr-fact dd {
+  margin: 0;
+  display: grid;
+  gap: 0.15rem;
+  font-size: 0.92rem;
+}
+.tr-fact dd > :first-child:not(small):not(span) {
+  font-family: var(--font-data);
+}
+.tr-fact dd small {
+  font-family: inherit;
+  font-size: 0.76rem;
+  font-weight: 400;
+  color: var(--muted, #8c8f94);
+  line-height: 1.35;
+}
+.tr-fact.tr-note {
+  grid-column: 1 / -1;
+}
+.tr-how {
+  margin-top: 1rem;
+  font-size: 0.85rem;
+}
+.tr-how ul {
+  margin: 0.4rem 0 0;
+  padding-left: 1.1rem;
+  display: grid;
+  gap: 0.35rem;
+}

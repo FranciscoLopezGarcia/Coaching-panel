@@ -23,35 +23,47 @@ function groupByAxis(metrics: AnalysisMetric[]): AnalysisMetric[][] {
 
 /** Lista única de magnitudes agrupadas por familia: cada casillero decide qué se ve en el gráfico y en la tabla. */
 export function MetricPicker({ metrics, state }: { metrics: AnalysisMetric[]; state: AnalysisState }) {
+  // En pantallas angostas la lista empieza cerrada: el gráfico queda a la vista y el resumen dice qué hay elegido.
+  const narrow = typeof window !== 'undefined' && window.matchMedia('(max-width: 1000px)').matches;
   return (
     <nav className="an-rail" aria-label="Magnitudes">
-      {FAMILIES.map((f) => {
-        const list = f.metrics
-          .map((id) => metrics.find((m) => m.id === id))
-          .filter((m): m is AnalysisMetric => !!m);
-        if (!list.length) return null;
-        return (
-          <fieldset key={f.id} title={f.hint}>
-            <legend>{f.title}</legend>
-            {list.map((m) => (
-              <label key={m.id}>
-                <input
-                  type="checkbox"
-                  checked={state.sel.includes(m.id)}
-                  onChange={() => state.toggle([m.id])}
-                />
-                <span>
-                  {m.label}
-                  <small>{m.unit}</small>
-                </span>
-              </label>
-            ))}
-          </fieldset>
-        );
-      })}
-      <button type="button" className="an-rail-all" onClick={state.clear} disabled={!state.sel.length}>
-        Limpiar selección
-      </button>
+      <details open={!narrow}>
+        <summary>
+          {state.sel.length
+            ? `Magnitudes: ${state.sel
+                .map((id) => metrics.find((m) => m.id === id)?.label)
+                .filter(Boolean)
+                .join(', ')}`
+            : 'Elegir magnitudes'}
+        </summary>
+        {FAMILIES.map((f) => {
+          const list = f.metrics
+            .map((id) => metrics.find((m) => m.id === id))
+            .filter((m): m is AnalysisMetric => !!m);
+          if (!list.length) return null;
+          return (
+            <fieldset key={f.id} title={f.hint}>
+              <legend>{f.title}</legend>
+              {list.map((m) => (
+                <label key={m.id}>
+                  <input
+                    type="checkbox"
+                    checked={state.sel.includes(m.id)}
+                    onChange={() => state.toggle([m.id])}
+                  />
+                  <span>
+                    {m.label}
+                    <small>{m.unit}</small>
+                  </span>
+                </label>
+              ))}
+            </fieldset>
+          );
+        })}
+        <button type="button" className="an-rail-all" onClick={state.clear} disabled={!state.sel.length}>
+          Limpiar selección
+        </button>
+      </details>
     </nav>
   );
 }

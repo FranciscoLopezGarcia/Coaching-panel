@@ -23,6 +23,7 @@ import { registerPortalRoutes } from './routes/portal.js';
 import { registerAdminRoutes } from './routes/admin.js';
 import { BlockAdmin } from './services/blocks.js';
 import { AnalysisService } from './services/analysis.js';
+import { TrendsService } from './services/trends.js';
 import { BlockAnalysisService } from './services/block-analysis.js';
 import { BlockExportService } from './services/block-export.js';
 import { registerAthleteRoutes } from './routes/athletes.js';
@@ -77,6 +78,7 @@ export interface AppContext {
   blockAnalysis: BlockAnalysisService;
   blockExport: BlockExportService;
   analysis: AnalysisService;
+  trends: TrendsService;
   live: LiveBus;
   today: () => string;
 }
@@ -132,6 +134,7 @@ export async function buildContext(config: Config, db?: Db, today?: () => string
     coaches,
     blocks: new BlockAdmin(db, records, programmingRepo, plans),
     blockAnalysis,
+    trends: new TrendsService(loader, history),
     analysis: new AnalysisService(loader, history, blockAnalysis, queries, historyService, programmingRepo),
     live,
     interventionsRepo,

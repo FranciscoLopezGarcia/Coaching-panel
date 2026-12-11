@@ -85,7 +85,8 @@
 .chart-tip {
   position: absolute;
   z-index: 5;
-  min-width: 11rem;
+  min-width: min(11rem, calc(100% - 8px));
+  max-width: calc(100% - 8px);
   padding: 0.55rem 0.75rem;
   border: 1px solid var(--accent);
   clip-path: var(--cut-s);

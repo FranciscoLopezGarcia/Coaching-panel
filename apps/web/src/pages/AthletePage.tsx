@@ -359,14 +359,36 @@ export function AthletePage({ id }: { id: string }) {
                   <div className="lift-grid">
                     {(['SQ', 'BP', 'DL'] as Lift[]).map((l) => {
                       const lift = state.data?.lifts[l];
-                      const last = performance.data?.[l]?.exposures.filter((e) => e.e !== null).at(-1);
+                      const compLast = performance.data?.[l]?.exposures.filter((e) => e.e !== null).at(-1);
+                      const primaries = performance.data?.[l]?.primaries ?? [];
+                      // Variante primaria del bloque vigente: si el atleta no tiene (o no entrenó) el ejercicio de competencia,
+                      // el e1RM se lee de ella, rotulada con su nombre (un e1RM nunca se transfiere entre variantes).
+                      const primary = primaries.find((x) => x.current);
+                      const primaryNow = primary?.last ?? null;
+                      const main = compLast
+                        ? {
+                            kg: compLast.e as number,
+                            date: compLast.date,
+                            what: athlete.competitionExercises[l] ?? 'competencia',
+                          }
+                        : primaryNow && primary
+                          ? {
+                              kg: primaryNow.kg,
+                              date: primaryNow.date,
+                              what: `${primary.exerciseName} · primaria de ${primary.blockKey}`,
+                            }
+                          : null;
+                      const alsoPrimary =
+                        compLast && primary?.last && primary.variantKey !== compLast.variantKey
+                          ? primary
+                          : null;
                       const row =
                         athlete.decisions.find((d) => d.key === lift?.principal?.key) ??
                         athlete.decisions.find(
                           (d) => d.lift === l && d.isPrincipal && d.validity === 'vigente',
                         );
                       // Sin ninguna sesión del movimiento: una tarjeta corta, no una vacía del mismo tamaño.
-                      if (performance.data && !performance.data[l]?.exposures.length)
+                      if (performance.data && !performance.data[l]?.exposures.length && !primaries.length)
                         return (
                           <article className="lift-card lift-empty" data-lift={l} key={l}>
                             <h3>{LIFT_NAMES[l]}</h3>
@@ -386,12 +408,12 @@ export function AthletePage({ id }: { id: string }) {
                           </div>
                           <h3>{LIFT_NAMES[l]}</h3>
                           <div className="lift-reading">
-                            <small>Último e1RM · curva RPE</small>
+                            <small>Último e1RM · curva RPE{main ? ` · ${main.what}` : ''}</small>
                             <strong className="lift-value">
-                              {last ? number(last.e) + ' kg' : '—'}{' '}
+                              {main ? number(main.kg) + ' kg' : '—'}{' '}
                               <span>
-                                {last
-                                  ? dateLabel(last.date)
+                                {main
+                                  ? dateLabel(main.date)
                                   : performance.loading
                                     ? 'Calculando…'
                                     : performance.error
@@ -400,6 +422,18 @@ export function AthletePage({ id }: { id: string }) {
                               </span>
                             </strong>
                           </div>
+                          {alsoPrimary?.last && (
+                            <p className="small muted lift-also">
+                              Primaria de {alsoPrimary.blockKey}: {alsoPrimary.exerciseName}{' '}
+                              {number(alsoPrimary.last.kg)} kg · {dateLabel(alsoPrimary.last.date)}
+                            </p>
+                          )}
+                          {!main && primary && (
+                            <p className="small muted lift-also">
+                              {primary.exerciseName} es la primaria de {primary.blockKey}, todavía sin series
+                              con RPE real.
+                            </p>
+                          )}
                           <p
                             className={
                               row?.status === 'revision_coach' ? 'brief-signal critical' : 'brief-signal'
@@ -416,6 +450,42 @@ export function AthletePage({ id }: { id: string }) {
                             </button>
                           ) : (
                             <p className="small muted">Evaluá o completá los registros.</p>
+                          )}
+                          {primaries.length > 0 && (
+                            <details>
+                              <summary>e1RM de la variante primaria por bloque</summary>
+                              <table className="an-table lift-primaries">
+                                <thead>
+                                  <tr>
+                                    <th>Bloque</th>
+                                    <th>Variante</th>
+                                    <th>Último</th>
+                                    <th>Mejor</th>
+                                  </tr>
+                                </thead>
+                                <tbody>
+                                  {[...primaries].reverse().map((x) => (
+                                    <tr key={x.blockKey}>
+                                      <th scope="row">{x.blockKey}</th>
+                                      <td>
+                                        {x.exerciseName}
+                                        {x.source === 'mas_series' && (
+                                          <small title="Ninguna variante tiene rol primaria: se tomó la de más series.">
+                                            {' '}
+                                            (más series)
+                                          </small>
+                                        )}
+                                      </td>
+                                      <td className="num">{x.last ? `${number(x.last.kg)} kg` : '—'}</td>
+                                      <td className="num">{x.best ? `${number(x.best.kg)} kg` : '—'}</td>
+                                    </tr>
+                                  ))}
+                                </tbody>
+                              </table>
+                              <p className="small muted">
+                                Cada fila es el e1RM de ESA variante en ese bloque; no se comparan entre sí.
+                              </p>
+                            </details>
                           )}
                           <details>
                             <summary>Rendimiento, recuperación y respuesta</summary>

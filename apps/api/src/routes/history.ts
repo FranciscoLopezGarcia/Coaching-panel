@@ -79,6 +79,22 @@ export function registerHistoryRoutes(app: FastifyInstance, ctx: AppContext): vo
     return out;
   });
   // Analizar: una sola respuesta con períodos (semana o sesión), bloques, distribución, récords y TTP. Solo lectura.
+  app.get('/api/athletes/:id/trends', async (req) => {
+    const { id } = parse(idParam, req.params);
+    await must(id);
+    const q = parse(
+      z.object({
+        asOf: z
+          .string()
+          .regex(/^\d{4}-\d{2}-\d{2}$/)
+          .optional(),
+        lift: z.enum(['SQ', 'BP', 'DL', 'ALL']).default('ALL'),
+        weeks: z.coerce.number().int().min(4).max(52).default(16),
+      }),
+      req.query,
+    );
+    return await ctx.trends.build(id, { asOf: q.asOf ?? ctx.today(), lift: q.lift, weeks: q.weeks });
+  });
   app.get('/api/athletes/:id/analysis', async (req) => {
     const { id } = parse(idParam, req.params);
     await must(id);

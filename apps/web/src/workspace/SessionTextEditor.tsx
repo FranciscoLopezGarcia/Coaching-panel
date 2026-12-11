@@ -8,7 +8,7 @@ import { Message, Modal, dateLabel } from './ui';
 import { get, send } from './api';
 import { VIEW_LABEL } from './AthleteAccess';
 import { ProgressionPanel } from './ProgressionPanel';
-import { BasePanel, missingBase, withBase } from './BasePanel';
+import { BasePanel, missingBase, pctExercises, withBase } from './BasePanel';
 
 /**
  * Editar una sesión ESCRIBIÉNDOLA otra vez, como si se estuviera prescribiendo: se abre con el texto de lo vigente, se edita y se
@@ -73,7 +73,11 @@ export function SessionTextEditor({
       .catch(() => undefined);
   }, [id, session.sessionKey]);
   const moved = date !== session.date || weekNo !== session.weekNo;
-  const dirty = text.trim() !== initial.trim() || moved;
+  // Elegir otro 1RM base para un ejercicio con % también es un cambio de la sesión (recalcula los kg).
+  const baseChanged = pctExercises(segs).some(
+    (n) => (chosen[n] ?? 0) > 0 && (current[n] ?? 0) > 0 && chosen[n] !== current[n],
+  );
+  const dirty = text.trim() !== initial.trim() || moved || baseChanged;
   const review = async () => {
     setBusy(true);
     setError('');

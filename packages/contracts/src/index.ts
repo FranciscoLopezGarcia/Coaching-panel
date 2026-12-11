@@ -41,6 +41,17 @@ export type {
   RuleResult,
 };
 export type { Granularity, Values, PeriodCompliance, CoreValue } from '@coaching/engine';
+export type {
+  PrimaryVariant,
+  TrendPoint,
+  TrendScope,
+  TrendSeries,
+  TrendState,
+  TrendStats,
+  TrendFit,
+  TrendsResult,
+  VsPlan,
+} from '@coaching/engine';
 export type { CompareRow, LiftChange, Delta, Ttp } from '@coaching/engine';
 
 const iso = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'fecha ISO yyyy-mm-dd');
@@ -427,7 +438,16 @@ export interface LoadData {
   actual: BlockMetrics[];
 }
 export type PerformanceData = Partial<
-  Record<Lift, { exposures: Exposure[]; records: { reps: number; kg: number; date: string }[] }>
+  Record<
+    Lift,
+    {
+      /** e1RM por exposición del ejercicio de COMPETENCIA (vacío si el atleta no lo tiene o no lo entrenó). */
+      exposures: Exposure[];
+      records: { reps: number; kg: number; date: string }[];
+      /** Variante primaria del movimiento en cada uno de los últimos bloques, con su e1RM (la vigente tiene `current`). */
+      primaries?: import('@coaching/engine').PrimaryVariant[];
+    }
+  >
 >;
 export interface PlanVersionRow {
   id: string;

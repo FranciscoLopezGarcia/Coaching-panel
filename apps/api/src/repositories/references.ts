@@ -44,7 +44,7 @@ export class ReferencesRepo {
   async list(athleteId: string): Promise<StrengthReference[]> {
     return (
       (await this.db.all(
-        'SELECT * FROM strength_references WHERE athlete_id = ? ORDER BY exercise_name, as_of',
+        'SELECT * FROM strength_references WHERE athlete_id = ? ORDER BY exercise_name, as_of, rowid',
         athleteId,
       )) as RRaw[]
     ).map((r) => ({
