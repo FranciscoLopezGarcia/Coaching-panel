@@ -364,18 +364,19 @@ export function AthletePage({ id }: { id: string }) {
                       // Variante primaria del bloque vigente: si el atleta no tiene (o no entrenó) el ejercicio de competencia,
                       // el e1RM se lee de ella, rotulada con su nombre (un e1RM nunca se transfiere entre variantes).
                       const primary = primaries.find((x) => x.current);
-                      const primaryNow = primary?.last ?? null;
+                      // Si la primaria vigente todavía no tiene series con RPE, se usa la última primaria que sí tiene (con su bloque a la vista).
+                      const withE1rm = [...primaries].reverse().find((x) => x.last);
                       const main = compLast
                         ? {
                             kg: compLast.e as number,
                             date: compLast.date,
                             what: athlete.competitionExercises[l] ?? 'competencia',
                           }
-                        : primaryNow && primary
+                        : withE1rm?.last
                           ? {
-                              kg: primaryNow.kg,
-                              date: primaryNow.date,
-                              what: `${primary.exerciseName} · primaria de ${primary.blockKey}`,
+                              kg: withE1rm.last.kg,
+                              date: withE1rm.last.date,
+                              what: `${withE1rm.exerciseName} · primaria de ${withE1rm.blockKey}`,
                             }
                           : null;
                       const alsoPrimary =
@@ -428,10 +429,17 @@ export function AthletePage({ id }: { id: string }) {
                               {number(alsoPrimary.last.kg)} kg · {dateLabel(alsoPrimary.last.date)}
                             </p>
                           )}
-                          {!main && primary && (
+                          {primary && !primary.last && (
                             <p className="small muted lift-also">
-                              {primary.exerciseName} es la primaria de {primary.blockKey}, todavía sin series
-                              con RPE real.
+                              Primaria de {primary.blockKey}: {primary.exerciseName}.{' '}
+                              {primary.heaviest
+                                ? `Serie real más pesada: ${number(primary.heaviest.kg)} kg × ${primary.heaviest.reps} (${dateLabel(primary.heaviest.date)}). `
+                                : 'Sin series hechas todavía. '}
+                              {primary.done > 0 && primary.withRpe === 0
+                                ? 'No tiene RPE real cargado: sin RPE no se estima el e1RM.'
+                                : primary.done > 0
+                                  ? 'Ninguna serie con RPE real alcanza para estimar el e1RM.'
+                                  : ''}
                             </p>
                           )}
                           <p
@@ -459,8 +467,9 @@ export function AthletePage({ id }: { id: string }) {
                                   <tr>
                                     <th>Bloque</th>
                                     <th>Variante</th>
-                                    <th>Último</th>
-                                    <th>Mejor</th>
+                                    <th>Último e1RM</th>
+                                    <th>Mejor e1RM</th>
+                                    <th>Serie más pesada</th>
                                   </tr>
                                 </thead>
                                 <tbody>
@@ -469,15 +478,28 @@ export function AthletePage({ id }: { id: string }) {
                                       <th scope="row">{x.blockKey}</th>
                                       <td>
                                         {x.exerciseName}
-                                        {x.source === 'mas_series' && (
-                                          <small title="Ninguna variante tiene rol primaria: se tomó la de más series.">
+                                        {x.source !== 'rol_primaria' && (
+                                          <small
+                                            title={
+                                              x.source === 'prioridad'
+                                                ? 'El plan no marca rol primaria: se tomó la de prioridad más baja.'
+                                                : 'El plan no marca rol ni prioridad: se tomó la de más series.'
+                                            }
+                                          >
                                             {' '}
-                                            (más series)
+                                            {x.source === 'prioridad'
+                                              ? `(prioridad ${x.priority})`
+                                              : '(más series)'}
                                           </small>
                                         )}
                                       </td>
                                       <td className="num">{x.last ? `${number(x.last.kg)} kg` : '—'}</td>
                                       <td className="num">{x.best ? `${number(x.best.kg)} kg` : '—'}</td>
+                                      <td className="num">
+                                        {x.heaviest
+                                          ? `${number(x.heaviest.kg)} kg × ${x.heaviest.reps}`
+                                          : '—'}
+                                      </td>
                                     </tr>
                                   ))}
                                 </tbody>

@@ -101,6 +101,27 @@ describe('buildTrends', () => {
     });
   });
 
+  it('sin rol: gana la prioridad más baja aunque tenga menos series, y informa la serie más pesada', () => {
+    const fx = build();
+    for (const s of fx.planned) {
+      s.exposureRole = null;
+      s.priority = s.variantKey === 'tempo' ? 1 : 2;
+    }
+    const [p] = primaryVariants(fx.planned, fx.actual, '2026-02-15');
+    expect(p).toMatchObject({ variantKey: 'tempo', source: 'prioridad', priority: 1 });
+    expect(p?.heaviest?.kg).toBe(65);
+  });
+
+  it('variante primaria sin RPE: no hay e1RM pero sí la serie real más pesada', () => {
+    const fx = build();
+    for (const a of fx.actual) a.rpe = null;
+    const [p] = primaryVariants(fx.planned, fx.actual, '2026-02-15');
+    expect(p?.last).toBeNull();
+    expect(p?.withRpe).toBe(0);
+    expect(p?.done).toBeGreaterThan(0);
+    expect(p?.heaviest?.kg).toBe(110);
+  });
+
   it('e1RM por variante, tendencia al alza y e1RM ausente a nivel movimiento', () => {
     const fx = build();
     const r = buildTrends({
